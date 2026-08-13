@@ -1,0 +1,12 @@
+[private]
+comm_port = COM5
+conn_ssid = "MYSSID"
+conn_pass = "MYPASS"
+conn_host = "mydevice"
+conn_addr = "192.168.0.10"
+conn_gate = "192.168.0.1"
+conn_mask = "255.255.255.0"
+conn_dns1 = "192.168.0.1"
+conn_dns2 = ""
+auth_user = "admin"
+auth_pass = "pass"

@@ -1,0 +1,33 @@
+<title>Device ADMIN</title>
+<style>
+table {
+	margin: auto 0.25em;
+}
+</style>
+<h1>Device ADMIN</h1>
+<hr>
+<div>
+	<a href='/'>LANDING</a>
+	<a href='/data/log'>LOG</a>
+	<a href='/admin/update'>UPDATE</a>
+	<a href='/admin/logout'>LOGOUT</a>
+	<a href='/admin/restart'>RESTART</a>
+</div>
+<table></table>
+<script>
+function updateDocument(data) {
+	for (const rec of data.matchAll(/^(.*?)[\t|:]\s*(.*)$/gm))
+		document.querySelector("table").innerHTML +=
+			`<tr><td>${rec[1]}</td><td>${rec[2]}</td></tr>`
+}
+window.onload = async function() {
+	if (window.location.host) {
+		const response = await fetch(window.location.origin + "/data/status")
+		if (response.ok) {
+			const text = await response.text()
+			updateDocument(text)
+		}
+		else console.log("Data fetch error: " + response.statusText)
+	}
+}
+</script>
