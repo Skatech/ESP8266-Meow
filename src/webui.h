@@ -9,21 +9,6 @@
 #include <WebSocketsServer.h>
 #include <uri/UriRegex.h>
 
-
-#include <libb64/cencode.h>
-#include "WiFiServer.h"
-#include "WiFiClient.h"
-#include "ESP8266WebServer.h"
-#include "FS.h"
-#include "base64.h"
-#include "detail/RequestHandlersImpl.h"
-#include <StreamDev.h>
-// #include <libb64/cencode.h>
-// #include "WiFiServer.h"
-// #include "WiFiClient.h"
-// #include "detail/RequestHandlersImpl.h"
-// #include <StreamDev.h>
-
 #include "BasicAuth.h"
 #include "Led.h"
 
@@ -104,14 +89,7 @@ public:
         File file = LittleFS.open(filepath, "r");
         if (file.isFile())
             webServer.streamFile(file, mime::getContentType(filepath));
-        else sendNotFound(filepath);
-        file.close();
-    }
-
-    void sendFILE2(const String& filepath, int code = 200) {
-        File file = LittleFS.open(filepath, "r");
-        if (file.isFile())
-            webServer.stream(file, mime::getContentType(filepath));
+            // webServer.stream(file, mime::getContentType(filepath));
         else sendNotFound(filepath);
         file.close();
     }
@@ -154,30 +132,10 @@ public:
     }
 
     void init() {
-        // webServer.on(F("/test/led"), HTTP_GET, [&]() {
-        //     String arg = webServer.arg(F("color"));
-        //     uint32_t rgb;
-        //     if (sscanf(arg.c_str(), "%6x", &rgb) == 1) {
-        //         LED.setColor(rgb);
-        //         sendTEXT(F("Color set: #") + arg);
-        //     }
-        //     else sendTEXT(F("Color invalid: #") + arg);
-        // });
-
         webServer.on(F("/admin"), HTTP_GET, [&]() {
             if (ensureAuthenticated())
                 sendTemplateBasedHTML(F("admin.html"));
         });
-
-        // webServer.on(F("/adminx"), HTTP_GET, [&]() {
-        //     if (ensureAuthenticated()) {
-        //         sendTemplateBasedHTML(nullptr, F(
-        //             "<title>Device ADMIN</title><h1>Device ADMIN</h1><hr>"
-        //             "<a href='/data/log'>LOGS</a><a href='/data/status'>STATUS</a>"
-        //             "<a href='/admin/update'>UPDATE</a><a href='/admin/logout'>LOGOUT</a>"
-        //             "<a href='/admin/restart'>RESTART</a><a href='/'>MAIN PAGE</a>"));
-        //     }
-        // });
 
         webServer.on(F("/admin/restart"), HTTP_GET, [&]() {
             if (ensureAuthenticated()) {
@@ -193,29 +151,6 @@ public:
                 AUTH.tryAuthenticate();
             else sendREDIRECT(F("/"));
         });
-
-        // webServer.on(F("/admin/ssid"), HTTP_GET, [&]() {
-        //     String arg = webServer.arg(F("name"));
-        //     if (arg.length() > 1) {
-        //         sendTEXT(F("Connecting to: ") + arg);
-        //         webServer.client().stopAll();
-        //         beginConnect(arg);
-        //     }
-        //     else sendTEXT(F("Station name required"));
-        // });
-
-        // webServer.on(F("/admin/wsdico"), HTTP_GET, [&]() {
-        //     String arg = webServer.arg(F("id"));
-        //     if (arg.isEmpty()) {
-        //         wsServer.disconnect();
-        //         sendTEXT(F("WS client(s) disconnected: ALL"));
-        //     }
-        //     else {
-        //         int id = arg.toInt();
-        //         wsServer.disconnect(id);
-        //         sendTEXT(String(F("WS client(s) disconnected: #")) + id);
-        //     }
-        // });
 
         webServer.on(F("/admin/disconnect"), HTTP_GET, [&]() {
             wsServer.disconnect();

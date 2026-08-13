@@ -24,8 +24,6 @@
 #define PANEL_LED_PIN D5 // GPIO14
 #define PANEL_LED_BRIGHTNESS 32
 
-// extern WebSocketsServer wsServer;
-// extern ESP8266WebServer webServer;
 ESP8266WebUpdateOTA update(webServer);
 ESP8266WebUpdateOTA2 update2;
 
@@ -208,33 +206,10 @@ void setup() {
         }
     });
 
-    // webServer.on(F("/test/msg"), HTTP_GET, [&]() {
-    //     WEBUI.sendMesssagePageHTML(F("Message PAGE"), F("Message PAGE TEST"),
-    //     true ? F("SUCCEEDED") : F("FAILED"),
-    //     F("<hr><a href='/'>LANDING</a><a href='/admin'>ADMIN</a><a href='/admin/update'>UPDATE</a>"),
-    //         F("This is error description"));
+    // webServer.on(F("/test/sendfile"), HTTP_GET, [&]() {
+    //     if (WEBUI.ensureAuthenticated())
+    //         WEBUI.sendFILE(F("/update.html"));
     // });
-
-    // #include <uri/UriRegex.h>//////////////////////
-    // webServer.on(UriRegex(F("/test/parg/([0-9]+)")), HTTP_GET, [&]() {
-    //     WEBUI.sendTEXT(F("Path arg0 is: ") + webServer.pathArg(0));
-    // });
-    // webServer.on(F("/test/streamfile"), HTTP_GET, [&]() {
-    //     File file = LittleFS.open(F("/update.html"), "r");        
-    //     if (file.available())
-    //         webServer.streamFile(file, F("text/html"));
-    //     else WEBUI.sendTEXT(F("File not exists"));
-    // });
-
-    webServer.on(F("/test/sendfile"), HTTP_GET, [&]() {
-        if (WEBUI.ensureAuthenticated())
-            WEBUI.sendFILE(F("/update.html"));
-    });
-
-    webServer.on(F("/test/sendfilex"), HTTP_GET, [&]() {
-        if (WEBUI.ensureAuthenticated())
-            WEBUI.sendFILE2(F("/update.html"));
-    });
 
     WEBUI.init();
     beginConnect();
