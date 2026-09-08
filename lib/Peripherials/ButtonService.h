@@ -1,22 +1,18 @@
-#ifndef Button_h
-#define Button_h
+#pragma once
 
 #include <Arduino.h>
+#include <helpers/noncopyable.h>
+#include <TaskScheduler.h>
 
 void onButtonPressedEvent(uint8_t pin);
 
-class Button {    
-public:
-    Button(Button const&) = delete;
-    Button(Button &&) = delete;
-    Button& operator=(Button const&) = delete;
-    Button& operator=(Button &&) = delete;
+class ButtonService: Task {
+    uint8_t _pin;
+    bool _ispressed = false, _ischarged = false;
+    unsigned long _pressedat;
 
-    Button(uint8_t pin) : _pin(pin) {
-        pinMode(_pin, INPUT_PULLUP);
-    }
-
-    void loop() {
+protected:
+    void __task_proc() {
         if (digitalRead(_pin)) {
             _ispressed = false;
         }
@@ -30,14 +26,15 @@ public:
                 onButtonPressedEvent(_pin);
             }
         }
-
     }
 
-private:
-    uint8_t _pin;
-    bool _ispressed = false, _ischarged = false;
-    unsigned long _pressedat;
+public:
+    NONCOPYABLE(ButtonService)
+    ButtonService(uint8_t pin) : _pin(pin) {
+        pinMode(_pin, INPUT_PULLUP);
+    }
+
+    bool begin() {
+        return SCHEDULER.add(this);
+    }
 };
-
-
-#endif

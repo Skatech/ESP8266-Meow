@@ -10,8 +10,9 @@ public:
     static bool isEnabled();
     static void start();
     static void stop();
-    static bool setup(const String& timezone,
-        const String& timeserver1, const String& timeserver2, const String& timeserver3);
+    static bool setup(String&& timezone,
+        String&& timeserver1, String&& timeserver2, String&& timeserver3);
+    static String toString();
 };
 
 #endif

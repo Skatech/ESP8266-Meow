@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="/favicon.png">
+</head>
+<style>
+html {
+	color-scheme: light dark;
+	font-family: sans-serif;
+}
+body { 
+	display: flex;
+    flex-direction: column;
+	width: 400px;
+	max-width: min(32em, 100vw);
+	height: calc(100dvh - 0.55em);
+	margin: 0 auto;
+	padding: 0;
+}
+hr {
+	margin: 0.5em 0;
+}
+div.links {
+	margin: 0.25em 0 1em 0;
+	width: 100%;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1em;
+}
+a {
+	margin: 0.25em 0;
+}
+a:link, a:visited, a:hover, a:active {
+    color: LinkText;
+}
+</style>
+
+<style>
+h1#status {
+    margin: auto 0;
+    font-size: 5em;
+    text-align: center;
+}
+div#scroller {
+    margin: auto 0;
+    overflow-y: auto;
+}
+.collapsed {
+    visibility: collapse;
+    margin: 0 !important;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+th, td {
+    padding: 0.2em 0;
+    border: solid;
+    border-width: 1px;
+    border-width: 0;
+    text-align: right;
+    font-size: 0.9rem;
+}
+th {
+    vertical-align: top;
+    /* font-size: 0.9rem; */
+}
+th span{
+    text-align: center;
+    font-size: 0.7em;
+}
+
+th:first-child, td:first-child {
+    text-align: left;    
+}
+</style>
+<title>Litter HISTORY</title>
+<h1>Litter HISTORY</h1>
+<hr>
+<div class="links">
+    <a href='/'>INDEX</a>
+	<a href='/admin'>ADMIN</a>
+</div>
+<h1 id="status">...</h1>
+<div id="scroller" class="collapsed">
+    <table>
+        <tr><th>DATE</th><th>USE<br><span>TIME</span></th><th>CLEAN<br><span>TIME</span></th><th>ANIMAL<br><span>WEIGHT</span></th><th>WASTE<br><span>WEIGHT</span></th></tr>
+    </table>
+</div>
+<script>
+const formatterT = new Intl.DateTimeFormat(navigator.language,
+    { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric", hour12: false })
+const scroller = document.querySelector("div#scroller")
+const loader = document.querySelector("h1#status")
+const table = document.querySelector("table")
+
+function formatTimePeriod(seconds) {
+    const parts = []
+    for (let div = 3600; div >= 1; div /= 60) {
+        if (parts.length || seconds >= div) {
+            const value = Math.floor(seconds / div)
+            seconds %= div
+            parts.push(parts.length < 1 ? value.toString() : value.toString().padStart(2, "0"))
+        }
+    }
+    return parts.join(":")
+}
+
+function updateDocument(data) {
+    table.innerHTML = table.innerHTML.match(/<tr><th>.+<\/th><\/tr>/gm)[0]
+    for (const rec of data.matchAll(/^(\d+) (\d+) (\d+) (-?\d+.\d+) (-?\d+.\d+)$/gm)) {
+        const begin = parseInt(rec[1]), use = parseInt(rec[2]), clean = parseInt(rec[3]), animal = parseFloat(rec[4]), waste = parseFloat(rec[5])
+        const beginf = formatterT.format(new Date(begin * 1000)),
+            usef = formatTimePeriod(use), cleanf = formatTimePeriod(clean - use)
+        table.innerHTML += `<tr><td>${beginf}</td><td>${usef}</td><td>${cleanf}</td><td>${animal}</td><td>${waste}</td></tr>`
+    }
+
+    if (!table.innerHTML.includes("<td>"))
+        table.innerHTML += `<tr><td colspan="5" style="text-align:center;">No records found</td></tr>`
+
+    loader.classList.add("collapsed")
+    scroller.scrollTop = scroller.scrollHeight
+    scroller.classList.remove("collapsed")
+}
+
+async function loadData() {
+    scroller.classList.add("collapsed")
+    loader.classList.remove("collapsed")
+    if (window.location.host) {
+        const response = await fetch(window.location.origin + "/data/litter-history")
+        if (response.ok) {
+            const text = await response.text()
+            updateDocument(text)
+        }
+        else console.log("Data fetch error: " + response.statusText)
+    }
+    else updateDocument("# No records found\n")
+}
+
+window.addEventListener("load", loadData)
+</script>

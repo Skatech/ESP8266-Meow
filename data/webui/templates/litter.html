@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="/favicon.png">
+</head>
+<style>
+html {
+	color-scheme: light dark;
+	font-family: sans-serif;
+}
+body { 
+	display: flex;
+    flex-direction: column;
+	width: 400px;
+	max-width: min(32em, 100vw);
+	height: calc(100dvh - 0.55em);
+	margin: 0 auto;
+	padding: 0;
+}
+hr {
+	margin: 0.5em 0;
+}
+div.links {
+	margin: 0.25em 0 1em 0;
+	width: 100%;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1em;
+}
+a {
+	margin: 0.25em 0;
+}
+a:link, a:visited, a:hover, a:active {
+    color: LinkText;
+}
+</style>
+
+<style>
+div#header {
+	position: relative;
+}
+h4#status {
+    position: absolute;
+    margin: 0;
+    padding: 0 0.25em;
+    background-color: red;
+    right: 0.25em;
+    bottom: 0.25em;
+    cursor: pointer;
+}
+h1#litter {
+    margin: auto 0;
+    font-size: 5em;
+    text-align: center;
+}
+h1.clean {
+    color: green;
+}
+h1.weighs {
+    color: darkcyan;
+}
+h1.landed {
+    animation-name: flashing-yellow;
+    animation-duration: 1s;
+    animation-iteration-count: infinite;
+}
+h1.wasted {
+    animation-name: flashing-red;
+    animation-duration: 1s;
+    animation-iteration-count: infinite;
+}
+@keyframes flashing-yellow {
+    0% { background-color: #8B8000; }
+    50% { background-color: inherit; }
+    100% { background-color: #8B8000; }
+}
+@keyframes flashing-red {
+    0% { background-color: red; }
+    50% { background-color: inherit; }
+    100% { background-color: red; }
+}
+button {
+    margin: 2em auto;
+    padding: 0.1em 1.5em;
+    cursor: pointer;
+    font-size: 3em;
+}
+.hidden {
+    visibility: hidden;
+}
+</style>
+<audio id="wasted" loop src="wasted.mp3"></audio>
+<audio id="landed" src="landed.mp3"></audio>
+<title>Litter</title>
+<div id="header">
+	<h4 id="status">disconnected</h4>
+	<h1>Litter STATE</h1>
+</div>
+<hr>
+<div class="links">
+	<a href="/litter/history">HISTORY</a>
+	<a href='/weighs'>WEIGHS</a>
+	<a href='/admin'>ADMIN</a>
+</div>
+<h1 id="litter">...</h1>
+<button class="hidden">RESET</button>
+
+<script>	
+const lbstatus = document.querySelector("h4#status")
+const display = document.querySelector("h1#litter")
+const btreset = document.querySelector("button")
+
+const CLEAN = 0x00, LANDED = 0x01, WASTED = 0x02, WEIGHS = 0x03
+let state = CLEAN, stime = Date.now()
+function changeState(newstate, secpassed = 0) {
+    stime = Date.now() - secpassed * 1000
+    switch (state = newstate) {
+        case CLEAN:
+            wasted.pause()
+            display.innerText = "CLEAN"
+            display.className="clean"
+            btreset.className = "hidden"
+            break;
+        case LANDED:
+            wasted.pause()
+            display.innerText = "LANDED"
+            display.className="landed"
+            btreset.className = "hidden"
+            landed.play().catch(err => {})
+            break;
+        case WASTED:
+            display.innerText = "WASTED"
+            display.className="wasted"
+            btreset.className = ""
+            wasted.currentTime = 0
+            wasted.play().catch(err => {})
+            break;
+        case WEIGHS:
+            wasted.pause()
+            display.innerText = "WEIGHS"
+            display.className="weighs"
+            btreset.className = ""
+            break;
+    }
+    updateTitle()
+}
+
+function updateTitle() {
+    if (document.__title === undefined)
+        document.__title = document.title
+
+    if (state !== CLEAN) {
+        document.title = document.title === document.__title
+            ? display.innerText : document.__title
+    }
+    else if (document.title !== document.__title)
+        document.title = document.__title
+}
+
+/** @type {WebSocket|null} */
+let ws = null, reconndelay = 1000, lastconn = 0, lastping = 0, lastpong = 0
+function reconnectToDevice() {
+	if (window.location.host.length) {
+		if (!ws) {
+			const url = `ws://${window.location.hostname}:81`
+			ws = new WebSocket(url)
+			ws.onopen = wsOnOpen
+			ws.onclose = wsOnClose
+			ws.onmessage = wsOnMessage
+			ws.onerror = wsOnError
+            reconndelay = Math.min(120000, reconndelay * 2)
+            lastconn = Date.now()
+			lastping = lastpong = 0
+			console.log(`Connecting to device ${url}...`)
+			lbstatus.style = "background-color: #8B8000"
+			lbstatus.textContent = "connecting..."
+		}
+		else ws.close()
+	}
+	else console.log("Unable connect to device in offline mode")
+}
+function wsOnOpen() {
+	reconndelay = 1000
+	lastping = lastpong = Date.now()
+	lbstatus.style = "background-color: green"
+	lbstatus.innerText = "connected"
+	console.log("Connected to device")
+}
+/** @param {CloseEvent} evt */
+function wsOnClose(evt) {
+	lbstatus.style = "background-color: red"
+	lbstatus.innerText = "disconnected"
+    display.className = ""
+	display.innerText = "..."
+	if (ws) {
+        console.log("Connection to device closed, #" + evt.code)
+		ws.onopen = ws.onclose = ws.onmessage = ws.onerror = null
+        ws.close()
+		ws = null
+	}
+}
+/** @param {ErrorEvent} err */
+function wsOnError(err) {
+	console.log("Web socket error", err)
+}
+/** @param {MessageEvent<string>} evt */
+function wsOnMessage(evt) {
+	if (evt.data.length) {
+		const data = evt.data.split(" ")
+		switch (data[0]) {
+            case "PONG":
+                lastpong = Date.now()
+                break
+            case "CLEAN":
+                changeState(CLEAN)
+                break
+            case "LANDED":
+                changeState(LANDED, parseInt(data[1]))
+                break
+            case "WASTED":
+                changeState(WASTED, parseInt(data[1]))
+                break
+            case "WEIGHS":
+            case "WEIGHT":
+                changeState(WEIGHS)
+                break
+            default:
+                console.log("Unknown command: " + evt.data)
+		}
+	}
+}
+
+function watchDog() {
+	if (ws) {
+        if (ws.readyState === ws.OPEN) {
+            if (lastping - lastpong >= 5000) {
+                ws.close()
+                console.log("Connection to device timed out")
+            }
+            else if (Date.now() - lastping >= 60000){
+                lastping = Date.now()
+                ws.send("PING")
+            }
+        }
+	}
+    else if (Date.now() - lastconn >= reconndelay && window.location.host.length) {
+        reconnectToDevice()
+    }
+    updateTitle()
+}
+
+lbstatus.addEventListener("click", function () { lastconn = 0 })
+btreset.addEventListener("click", function() {
+    if (ws && ws.readyState === ws.OPEN)
+        ws.send("CLEAN")
+})
+wsOnClose()
+setInterval(watchDog, 250)
+</script>

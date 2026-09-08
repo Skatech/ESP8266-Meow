@@ -1,83 +1,61 @@
 #include <Arduino.h>
-#include <LittleFS.h>
+#include <Log.h>
+#include <system.h>
+#include <TaskScheduler.h>
+#include <PerformanceCounter.h>
+#include <ColorLedService.h>
+#include <ButtonService.h>
 
-#include <SerialCommand.h>
-#include <DateTime.h>
-#include <SNTPControl.h>
-#include <UpTime.h>
+#define DEVICE_TITLE "ESP8266 Litter"
+#define FIRMWARE_VERSION "115"
 
-#define DEVICE_TITLE "ESP8266 - MEOW\n========================"
-#define FIRMWARE_VERSION "54"
-
-#include "Led.h"
-#include "Log.h"
-#include "BasicAuth.h"
-#include "network.h"
+#include "init.h"
+#include "WSService.h"
+#include "WebService.h"
 #include "webui.h"
-#include "ESP8266WebUpdateOTA.h"
-#include "CatToiletSensor.h"
-#include "Button.h"
-#include "History.h"
+#include "webui-weighs.h"
+#include "webui-litter.h"
 
-#define CAT_TOILET_SENSOR_PIN D7 // GPIO13
-#define BUTTON_RESET_PIN D6 // GPIO12
+// #include "ESP8266LegacyWebOTA.h"
+#include "ESP8266WebUpdateOTA.h"
+#include "ESP8266WebFileUpload.h"
+
+WeightSensingService HXSRV;
+WSService SOCK(81);
+WebService HTTP(80);
+
+#define HX711_SDA_PIN SDA // D2 (GPIO4)
+#define HX711_SCL_PIN SCL // D1 (GPIO5)
 #define PANEL_LED_PIN D5 // GPIO14
 #define PANEL_LED_BRIGHTNESS 32
+#define BUTTON_RESET_PIN D6 // GPIO12
+#define CAT_TOILET_SENSOR_PIN D7 // GPIO13
 
-ESP8266WebUpdateOTA update(webServer);
-ESP8266WebUpdateOTA2 update2;
+// ESP8266LegacyWebOTA otaL(HTTP.server()); ////////////// DELLLLLLLLLLLLLLLLLLLLL
+ESP8266WebUpdateOTA OTA;
+ESP8266WebFileUpload OTAF;
+PerformanceCounter PERF;
 
-SerialCommand scmd(64);
-Button button(BUTTON_RESET_PIN);
-
-enum ToiletState { CLEAN, LANDED, WASTED };
-ToiletState toiletstate = CLEAN;
-DateTime toilettime;
-History history;
-
-void sendOrBroadcastToiletStatus(uint8_t addr = 0xFF) {
-    if (toiletstate == WASTED) {
-        webSocketSendOrBroadcastText(String(F("WASTED "))
-            + (DateTime::now() -  toilettime.toSecondsSinceEpoch()), addr);
-    }
-    else if (toiletstate == LANDED) {
-        webSocketSendOrBroadcastText(String(F("LANDED "))
-            + (DateTime::now() -  toilettime.toSecondsSinceEpoch()), addr);
-    }
-    else webSocketSendOrBroadcastText(F("CLEAN"), addr);
-}
+ColorLedService led(PANEL_LED_PIN, PANEL_LED_BRIGHTNESS);
+ButtonService button(BUTTON_RESET_PIN);
 
 void updateLedState() {
-    if (toiletstate == WASTED) {
-        LED.setColor(0xFF0000, 250).addColor(0x000000, 250);
+    switch (LITTER.state()) {
+        case CLEAN:
+            led.setColor(0x004400, 100).addColor(0x000000, 900);
+            break;
+        case LANDED:
+            led.setColor(0x554400, 250).addColor(0x000000, 250);
+            break;
+        case WASTED:
+            led.setColor(0xFF0000, 250).addColor(0x000000, 250);
+            break;
+        case WEIGHS:
+            led.setColor(0x004444);
+            break;
     }
-    else if (toiletstate == LANDED) {
-        LED.setColor(0x554400, 250).addColor(0x000000, 250);
-    }
-    else LED.setColor(0x004400, 100).addColor(0x000000, 900);
-
-    if (WiFi.status() != WL_CONNECTED) {
-        LED.addColor(0x0000BB, 500);
-    }
-}
-
-void updateToiletStatus(ToiletState state, uint32_t mspassed = 0) {
-    if (toiletstate == CLEAN && state == LANDED) {
-    }
-    else if (toiletstate == LANDED && state == WASTED) {
-        history.waste(mspassed);
-    }
-    else if (toiletstate == WASTED && state == CLEAN) {
-        history.clean();
-    }
-    else {
-        LOG.formatln(F("Invalid toilet state order: %u -> %u"), toiletstate, state);
-        return;
-    }    
-    toiletstate = state;
-    toilettime = DateTime::now() - (mspassed + 500) / 1000;
-    updateLedState();
-    sendOrBroadcastToiletStatus();
+    if (WiFi.status() != WL_CONNECTED)
+        led.addColor(0x0000BB, 500);
 }
 
 void onConnectionStatusChangedEvent() {
@@ -86,148 +64,73 @@ void onConnectionStatusChangedEvent() {
 
 void onButtonPressedEvent(uint8_t pin) {
     if (pin == BUTTON_RESET_PIN)
-        updateToiletStatus(CLEAN);
-}
-
-void onCatToiletSensorEvent(bool activated, uint32_t mspassed) {
-    updateToiletStatus(activated ? LANDED : WASTED, mspassed);
+        LITTER.changeState(CLEAN);
 }
 
 void onWebSocketEvent(uint8_t addr, WStype_t type, uint8_t* payload, size_t length) {
-    if (type == WStype_CONNECTED) {
-        sendOrBroadcastToiletStatus(addr);
-        wsClientsPings[addr] = true;
-    }
-    else if (type == WStype_TEXT) {
+    if (type == WStype_TEXT) {
         String text = (const char*)payload;
-        if (text == F("PING")) {
-            webSocketSendOrBroadcastText(F("PONG"), addr);
-            wsClientsPings[addr] = true;
-        }
-        else if (text == F("CLEAN")) {
-            updateToiletStatus(CLEAN);
-        }
-        else if (text == F("LANDED")) {
-            updateToiletStatus(LANDED);
-        }
-        else if (text == F("WASTED")) {
-            updateToiletStatus(WASTED);
-        }
-        else LOG.formatln(F("WebSocket unknown command #%hhu (%lx): \"%.16s\""),
-            addr, ipAddressToNumber(wsServer.remoteIP(addr)), text.c_str());
-    }
-    else if (type == WStype_DISCONNECTED) {
-    }
-    else if (type == WStype_PING || type == WStype_PONG) {
-    }
-    else LOG.formatln(F("WebSocket unsupported message type #%hhu (%lx): %u"),
-        addr, ipAddressToNumber(wsServer.remoteIP(addr)), type);
-}
 
-void processCommand(const String& cmd) {
-    if (cmd == "show-status") {
-        Serial.println("MAC Address: " + WiFi.macAddress());
-        if (WiFi.isConnected()) {
-            annotateValue(F("Connected to"), WiFi.SSID());
-            annotateValue(F("IP address"), WiFi.localIP());
-            annotateValue(F("Hostname"), WiFi.hostname().isEmpty()
-                ? F("NOT SET") : F("http://") + WiFi.hostname() + F(".local"));
-            annotateValue(F("Time"), DateTime::now().toString());
-            annotateValue(F("Uptime"), UPTIME.getUpTime());
-            annotateValue(F("Started"), UPTIME.getOrigin());
+        if (text == litterStateToString(CLEAN)) {
+            LITTER.changeState(CLEAN);
         }
-        else annotateValue(F("Disconnected, WiFi status"), WiFi.status());
-    }
-    else if (cmd == "list-networks") {
-        const int8_t count = WiFi.scanNetworks();
-        for (int8_t n = 0; n < count; n++) {
-            printf_P("%-21s %i\n", WiFi.SSID(n).c_str(), WiFi.RSSI(n));
+        else if (text == litterStateToString(WEIGHS)) {
+            LITTER.changeState(WEIGHS);
         }
+        else LOG.writeln(format(F("WebSocket unknown command #%hhu (%lx): \"%.16s\""),
+            addr, htonl(SOCK.server().remoteIP(addr)), text.c_str()));
     }
-    else if (cmd == "restart") {
-        Serial.println(F("Restarting..."));
-        ESP.restart();
+    else if (type == WStype_CONNECTED) {
+        if (LITTER.state() == WEIGHS)
+            sendOrBroadcastWeight(addr);
+        else LITTER.sendOrBroadcastState(addr);
     }
-    else Serial.println(F("Unknown command. Commands: show-status, list-networks, restart"));
-    Serial.println();
-}
-
-void serialEvent() {
-    if (scmd.update()) {
-        processCommand(scmd.value());
-        scmd.clear();
-    }
+    else if (type == WStype_DISCONNECTED) { }
 }
 
 void setup() {
-    Serial.begin(SERIAL_SPEED);
-    Serial.println(F("\n\n\n\n") + String(F(DEVICE_TITLE)));
-    annotateValue(F("Firmware version"), F(FIRMWARE_VERSION));
-
-    LED.init(PANEL_LED_PIN, PANEL_LED_BRIGHTNESS);
-
-    annotateCriticalOperation(F("Initializing filesystem"),
-        F("Unable to initialize filesystem, device HALTED"), LittleFS.begin());
-
+    led.begin();    
+    initSerial();
+    initFileSystem();
+    initTimeSystem();
     initNetwork();
 
-    annotateCriticalOperation(F("Initializing time services"),
-        F("Unable to initialize time services, device HALTED"), 
-        // SNTPControl::setup(F("MSK-3"), F("192.168.0.20"), F(""), F("")));
-        SNTPControl::setup(F("MSK-3"), F("192.168.0.20"), F("1.ru.pool.ntp.org"), F("time.nist.gov")));
-
-    update.basicAuth(F(AUTH_USER), F(AUTH_PASS));
-    update.begin();
-    update2.init(F("/admin/update"), F("update.html"));
-
-    webServer.on(F("/"), HTTP_GET, [&]() {
-        WEBUI.sendTemplateBasedHTML(F("index.html"));
-    });
-
-    webServer.on(F("/stats"), HTTP_GET, [&]() {
-        WEBUI.sendTemplateBasedHTML(F("stats.html"));
-    });
-
-    webServer.on(F("/data/history"), HTTP_GET, [&]() {
-        WEBUI.sendTEXT(history.report());
-    });
-
-    webServer.on(UriRegex(F("/test/color/([a-fA-F0-9]+)")), HTTP_GET, [&]() {
-        if (WEBUI.ensureAuthenticated()) {
-            uint32_t color = strtoul(webServer.pathArg(0).c_str(), 0, 16);
+    HTTP.server().on(UriRegex(F("/test/color/([a-fA-F0-9]+)")), HTTP_GET, [&]() {
+        if (HTTP.ensureAuthenticated()) {
+            uint32_t color = strtoul(HTTP.server().pathArg(0).c_str(), 0, 16);
             if (color) {
-                LED.setColor(color);
-                WEBUI.sendTEXT(F("LED color: #") + webServer.pathArg(0));
+                led.setColor(color);
+                HTTP.sendTEXT(F("LED color: #") + HTTP.server().pathArg(0));
             }
             else {
                 updateLedState();
-                WEBUI.sendTEXT(F("LED state restored"));
+                HTTP.sendTEXT(F("LED state restored"));
             }
         }
     });
 
-    // webServer.on(F("/test/sendfile"), HTTP_GET, [&]() {
-    //     if (WEBUI.ensureAuthenticated())
-    //         WEBUI.sendFILE(F("/update.html"));
-    // });
+    webui_register_litter_handlers();
+    webui_register_weighs_handlers();
+    webui_register_handlers();
 
-    WEBUI.init();
+    // otaL.init(F("/update"), F("/update.html"));
+    OTA.init(F("/admin/update"), F("/webui/templates/update-device.html"));
+    OTAF.init(F("/admin/update-file"), F("/webui/templates/update-file.html"));
+
+    HTTP.setAuthData(F(AUTH_DATA));
+    HTTP.begin();
+    SOCK.begin(onWebSocketEvent);
+    button.begin();
+
     beginConnect();
-    TOILET.init(CAT_TOILET_SENSOR_PIN);
+    HXSRV.begin(HX711_SDA_PIN, HX711_SCL_PIN, 225.6594f, 18835); // 10kg     ...1899.2210f, 117000); // 1kg
+    annotateOperation(F("Loading weighs configuration"), HXSRV.load_config());
     updateLedState();
 }
 
 void loop() {
-    if (watchConnection()) {
-        static bool update = true;
-        if (update && UPTIME.tryUpdateOrigin()) {
-            annotateValue(F("Time syncronized"), UPTIME.getOrigin().toString());
-            update = false;
-        }
-        WEBUI.loop();
-    }
-
-    button.loop();
-    TOILET.loop();
-    LED.loop();
+    watchConnection();
+    PERF.start();
+    SCHEDULER.poll();
+    PERF.stop();
 }

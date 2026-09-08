@@ -4,13 +4,13 @@
 #include <Arduino.h>
 #include "DateTime.h"
 
-class UpTime {
+class UptimeWatcher {
 public:
-    UpTime(UpTime const&) = delete;
-    UpTime(UpTime &&) = delete;
-    UpTime& operator=(UpTime const&) = delete;
-    UpTime& operator=(UpTime &&) = delete;
-    UpTime() {}
+    UptimeWatcher(UptimeWatcher const&) = delete;
+    UptimeWatcher(UptimeWatcher &&) = delete;
+    UptimeWatcher& operator=(UptimeWatcher const&) = delete;
+    UptimeWatcher& operator=(UptimeWatcher &&) = delete;
+    UptimeWatcher() {}
 
     bool tryUpdateOrigin() {
         if (_origin == 0 && DateTime::now().isModern()) {
@@ -36,6 +36,6 @@ private:
     DateTime _origin;
 };
 
-UpTime UPTIME;
+UptimeWatcher UPTIME;
 
 #endif

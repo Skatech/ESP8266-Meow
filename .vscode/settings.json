@@ -14,5 +14,9 @@
         "istream": "cpp",
         "ostream": "cpp",
         "functional": "cpp"
+    },
+    "files.exclude": {
+        "**/.git": true,
+        "**/.pio": true
     }
 }

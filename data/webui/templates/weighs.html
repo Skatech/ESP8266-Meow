@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
+</head>
+<style>
+html {
+	color-scheme: light dark;
+	font-family: sans-serif;
+}
+body { 
+	display: flex;
+    flex-direction: column;
+	width: 400px;
+	max-width: min(32em, 100vw);
+	height: calc(100dvh - 0.55em);
+	margin: 0 auto;
+	padding: 0;
+}
+hr {
+	margin: 0.5em 0;
+}
+div.links {
+	margin: 0.25em 0 1em 0;
+	width: 100%;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1em;
+}
+a {
+	margin: 0.25em 0;
+}
+a:link, a:visited, a:hover, a:active {
+    color: LinkText;
+}
+</style>
+
+<style>
+div#header {
+	position: relative;
+}
+h4#status {
+    position: absolute;
+    margin: 0;
+    padding: 0 0.25em;
+    background-color: red;
+	right: 0.25em;
+	bottom: 0.25em;
+    cursor: pointer;
+}
+div#weight {
+    margin: auto 0;
+    text-align: center;
+    font-size: 6em;
+}
+div#weight span{
+    font-size: 0.6em;
+}
+button {
+	margin: 2.5rem auto;
+    padding: 0.5rem 4rem;
+    cursor: pointer;
+    font-size: 2.5rem;
+}
+</style>
+
+<title>Weighs</title>
+<div id="header">
+	<h4 id="status">disconnected</h4>
+	<h1>Weighs</h1>
+</div>
+<hr>
+<div class="links">
+	<a href='/admin'>ADMIN</a>
+	<a href='/admin/weighs'>SETUP</a>
+</div>
+<div id="weight">...</div>
+<button>TARE</button>
+
+<script>	
+const lbstatus = document.querySelector("h4#status")
+const display = document.querySelector("div#weight")
+const bttare = document.querySelector("button")
+
+let lastweight = 0, tare = 0;
+/** @param {number} weight */
+function updateWeight(weight) {
+    const frac = ((lastweight = weight) - tare).toFixed(2).split(".")
+	display.innerHTML = `${frac[0]}<span>.${frac[1]}</span>`
+}
+
+function updateTare() {
+    updateWeight(tare = lastweight)
+}
+
+/** @type {WebSocket|null} */
+let ws = null, reconndelay = 1000, lastconn = 0, lastping = 0, lastpong = 0
+function reconnectToDevice() {
+	if (window.location.host.length) {
+		if (!ws) {
+			const url = `ws://${window.location.hostname}:81`
+			ws = new WebSocket(url)
+			ws.onopen = wsOnOpen
+			ws.onclose = wsOnClose
+			ws.onmessage = wsOnMessage
+			ws.onerror = wsOnError
+            reconndelay = Math.min(120000, reconndelay * 2)
+            lastconn = Date.now()
+			lastping = lastpong = 0
+			console.log(`Connecting to device ${url}...`)
+			lbstatus.style = "background-color: #8B8000"
+			lbstatus.textContent = "connecting..."
+		}
+		else ws.close()
+	}
+	else console.log("Unable connect to device in offline mode")
+}
+function wsOnOpen() {
+	reconndelay = 1000
+	lastping = lastpong = Date.now()
+	lbstatus.style = "background-color: green"
+	lbstatus.innerText = "connected"
+	console.log("Connected to device")
+	ws.send("WEIGHS")
+}
+/** @param {CloseEvent} evt */
+function wsOnClose(evt) {
+	bttare.disabled = true
+	lbstatus.style = "background-color: red"
+	lbstatus.innerText = "disconnected"
+	display.innerText = "..."
+	if (ws) {
+        console.log("Connection to device closed, #" + evt.code)
+		ws.onopen = ws.onclose = ws.onmessage = ws.onerror = null
+        ws.close()
+		ws = null
+	}
+}
+/** @param {ErrorEvent} err */
+function wsOnError(err) {
+	console.log("Web socket error", err)
+}
+/** @param {MessageEvent<string>} evt */
+function wsOnMessage(evt) {
+	if (evt.data.length) {
+		const data = evt.data.split(" ")
+		switch (data[0]) {
+			case "WEIGHT":
+				updateWeight(parseFloat(data[1]))
+				bttare.disabled = false
+				break
+			case "PONG":
+				lastpong = Date.now()
+				break
+			case "WEIGHS":
+				break
+			case "CLEAN":
+            case "LANDED":
+            case "WASTED":
+				display.innerHTML = "<span>INACTIVE</span>"
+				bttare.disabled = true
+                break
+            default:
+                console.log("Unknown command: " + evt.data)
+		}
+	}
+}
+
+function watchDog() {
+	if (ws) {
+        if (ws.readyState === ws.OPEN) {
+            if (lastping - lastpong >= 5000) {
+                ws.close()
+                console.log("Connection to device timed out")
+            }
+            else if (Date.now() - lastping >= 60000){
+                lastping = Date.now()
+                ws.send("PING")
+            }
+        }
+	}
+    else if (Date.now() - lastconn >= reconndelay && window.location.host.length) {
+        reconnectToDevice()
+    }
+}
+
+lbstatus.addEventListener("click", function () { lastconn = 0 })
+bttare.addEventListener("click", updateTare)
+wsOnClose()
+setInterval(watchDog, 250)
+</script>

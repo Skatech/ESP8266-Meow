@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<link rel="icon" href="data:,">
+</head>
+<style>
+html {
+	color-scheme: light dark;
+	font-family: sans-serif;
+}
+body { 
+	display: flex;
+	flex-direction: column;
+	width: 400px;
+	max-width: min(32em, 100vw);
+	height: calc(100dvh - 0.55em);
+	margin: 0 auto;
+	padding: 0;
+}
+hr {
+	margin: 0.5em 0;
+}
+div.links {
+	margin: 0.25em 0 1em 0;
+	width: 100%;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1em;
+}
+a {
+	margin: 0.25em 0;
+}
+a:link, a:visited, a:hover, a:active {
+	color: LinkText;
+}
+</style>
+
+<style>
+form {
+	margin: auto 0;
+	width: 90%;
+}
+form > span {	
+	display: block;
+	margin: 0.25em 0;
+	font-size: medium;
+	color: LinkText;
+}
+input[type=text] {
+	box-sizing: border-box;
+	margin-bottom: 2em;
+	padding: 0.1em 0;
+	width: 100%;
+	font-size: medium;
+}
+input[type=file] {
+	margin-bottom: 2em;
+	width: 100%;
+	font-size: medium;
+}
+input[type=submit], input[type=file]::file-selector-button {
+	margin-right: 0.5em;
+	padding: 0.1em 0;
+	min-width: 5.5em;
+	font-size: medium;
+}
+input[type=submit] {
+	float:right;
+}
+</style>
+<title>File UPDATE</title>
+<h1>File UPDATE</h1><hr>
+<div>
+	<a href="/admin">ADMIN</a>
+</div>
+<form method="POST" action="" enctype="multipart/form-data">
+	<span>DEVICE FILE:</span>
+	<input type="text" name="path" placeholder="Device file path" required>
+	<span>LOCAL FILE:</span>
+	<input type="file" accept="*/*" name="file" required>
+	<input type="submit" value="Upload">
+</form>
+<script>
+document.querySelector("input[type=file]").onchange = function(e) {
+	document.querySelector("input[type=text]").value = "/webui/templates/" + e.target.value.match(/[^\\/]+$/)?.at(0)
+}
+</script>
