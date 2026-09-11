@@ -17,8 +17,6 @@ public:
     vector(vector&&) = delete;
     vector& operator=(vector&&) = delete;
     vector(size_t capacity = 0) {
-        // Serial.print("calloc ");
-        // Serial.println((unsigned long)_buf);
         if (capacity)
             reserve(capacity);
     }
@@ -27,7 +25,6 @@ public:
         free(_buf);
         _cap = _cnt = 0;
         _buf = nullptr;
-        // Serial.println(F("~destroyed"));
     }
 
     item_t& operator[](size_t index) {
@@ -65,22 +62,14 @@ public:
     }
 
     bool reserve(size_t capacity) {
-        // Serial.print(F("reserve "));
-        // Serial.print(capacity);
         if (capacity > _cap) {
             item_t* buf = (item_t*)realloc(_buf, capacity * sizeof(item_t));
             if (buf) {
                 _cap = capacity;
                 _buf = buf;
             }
-            else {
-                // Serial.println(F("FAIL"));
-                return false;
-            }
+            else return false;
         }
-        // Serial.print(" ");
-        // Serial.print((unsigned long)_buf);
-        // Serial.println(F(" SUCC"));
         return true;
     }
 };

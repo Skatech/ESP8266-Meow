@@ -31,7 +31,7 @@ void initTimeSystem() {
             F("Unable to initialize time services, device HALTED"), 
             SNTPControl::setup(std::move(tz), std::move(s1), std::move(s2), std::move(s3)));
     }
-    else LOG.writeln("Time syncronization data not defined");
+    else LOG.writeln(F("Time syncronization data not defined"));
 }
 
 void initNetwork() {

@@ -45,7 +45,9 @@ public:
         if (_state == CLEAN && newstate == LANDED) {
         }
         else if (_state == LANDED && newstate == WASTED) {
-            _history.waste(mspassed, wlanded, wwasted);
+            if (wwasted > 25.0f)
+                _history.waste(mspassed, wlanded, wwasted);
+            else newstate = CLEAN;
         }
         else if (_state == WASTED && newstate == CLEAN) {
             _history.clean();

@@ -10,7 +10,6 @@ class UptimeWatcher : Task {
     DateTime _origin;
 
 protected:
-
     uint16_t __task_trottle() override { return DateTime::now().isModern() ? 1U : 0U; }
     void __task_proc() {
         _origin = DateTime::now() - millis() / 1000;

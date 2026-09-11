@@ -42,9 +42,9 @@ public:
                          _isact = false;
                         onWeightDetectorEvent(false, _msrel - _msprs,
                             _wlanded - _wclean, _wwasted - _wclean);
-                        LOG.writeln(format(F("LANDED: %.1f - %.1f = %.1f (%.1f)"),
+                        LOG.writeln(format(F("L: %.1f-%.1f=%.1f(%.1f)"),
                             _wlanded, _wclean, _wlanded - _wclean, _disperse));
-                        LOG.writeln(format(F("WASTED: %.1f - %.1f = %.1f"),
+                        LOG.writeln(format(F("W: %.1f-%.1f=%.1f"),
                             _wwasted, _wclean, _wwasted - _wclean));
                     }
                     _isprs = false;

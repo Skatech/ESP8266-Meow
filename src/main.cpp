@@ -7,7 +7,7 @@
 #include <ButtonService.h>
 
 #define DEVICE_TITLE "ESP8266 Litter"
-#define FIRMWARE_VERSION "115"
+#define FIRMWARE_VERSION "116"
 
 #include "init.h"
 #include "WSService.h"
@@ -16,7 +16,6 @@
 #include "webui-weighs.h"
 #include "webui-litter.h"
 
-// #include "ESP8266LegacyWebOTA.h"
 #include "ESP8266WebUpdateOTA.h"
 #include "ESP8266WebFileUpload.h"
 
@@ -31,7 +30,6 @@ WebService HTTP(80);
 #define BUTTON_RESET_PIN D6 // GPIO12
 #define CAT_TOILET_SENSOR_PIN D7 // GPIO13
 
-// ESP8266LegacyWebOTA otaL(HTTP.server()); ////////////// DELLLLLLLLLLLLLLLLLLLLL
 ESP8266WebUpdateOTA OTA;
 ESP8266WebFileUpload OTAF;
 PerformanceCounter PERF;
@@ -113,7 +111,6 @@ void setup() {
     webui_register_weighs_handlers();
     webui_register_handlers();
 
-    // otaL.init(F("/update"), F("/update.html"));
     OTA.init(F("/admin/update"), F("/webui/templates/update-device.html"));
     OTAF.init(F("/admin/update-file"), F("/webui/templates/update-file.html"));
 
